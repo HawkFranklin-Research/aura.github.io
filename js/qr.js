@@ -355,7 +355,7 @@ export function encodeQrMatrix(text) {
   return bestMatrix;
 }
 
-export function renderQrSvg(text, { fg = "#0d1016", bg = "#ffffff", quietZone = 2 } = {}) {
+export function renderQrSvg(text, { fg = "#0d1016", bg = "#ffffff", quietZone = 4 } = {}) {
   const { size, mod } = encodeQrMatrix(text);
   const total = size + quietZone * 2;
   const paths = [];

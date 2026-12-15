@@ -43,18 +43,6 @@ export class AuraWebRtcClient extends EventTarget {
     this.pairSecret = randomHex(16);
     this.pairCode = generatePairCode(6);
 
-    const pairingUri = buildPairingUri({
-      sessionId: this.sessionId,
-      pairSecret: this.pairSecret,
-      signalUrl: this.signalUrl
-    });
-
-    this.emit("pairing_ready", {
-      sessionId: this.sessionId,
-      pairCode: this.pairCode,
-      pairingUri
-    });
-
     this._connectSignaling();
   }
 
@@ -68,6 +56,10 @@ export class AuraWebRtcClient extends EventTarget {
       return;
     }
 
+    const socket = this.ws;
+    this.connectTimer = setTimeout(() => {
+      if (this.ws === socket) this.emit("signal_error", { message: "Pairing timed out. Check your internet connection and retry." });
+    }, 12000);
     this.ws.onopen = () => {
       this._sendSignal({
         type: "create_session",
@@ -77,7 +69,7 @@ export class AuraWebRtcClient extends EventTarget {
         pairCode: this.pairCode,
         clientName: detectClientName()
       });
-      this.emit("status", { state: "waiting", text: "Waiting for phone to scan…" });
+
     };
 
     this.ws.onmessage = async event => {
@@ -87,19 +79,23 @@ export class AuraWebRtcClient extends EventTarget {
       } catch {
         return;
       }
-      await this._handleSignalMessage(msg);
+      try {
+        await this._handleSignalMessage(msg);
+      } catch {
+        if (socket === this.ws) this.emit("signal_error", {message: "Connection failed. Refresh the pairing code and try again."});
+      }
     };
 
     this.ws.onerror = () => {
       this.emit("signal_error", {
-        message: "Signaling server is not reachable yet. Verify your connection or use Preview Demo."
+        message: "We couldn’t reach the pairing service. Check your internet connection or try again later."
       });
     };
 
     this.ws.onclose = () => {
       // Once WebRTC DataChannel is open, closing signaling is expected and harmless.
       if (!this.dc || this.dc.readyState !== "open") {
-        this.emit("signal_closed");
+        this.emit("signal_error", {message: "The pairing session closed. Retry for a new code."});
       }
     };
   }
@@ -113,6 +109,13 @@ export class AuraWebRtcClient extends EventTarget {
   async _handleSignalMessage(msg) {
     switch (msg.type) {
       case "session_ready":
+        if (msg.sessionId !== this.sessionId || msg.pairCode !== this.pairCode) return;
+        clearTimeout(this.connectTimer);
+        this.emit("pairing_ready", {
+          sessionId: this.sessionId,
+          pairCode: this.pairCode,
+          pairingUri: buildPairingUri(this)
+        });
         this.emit("status", { state: "waiting", text: "Waiting for phone to scan…" });
         break;
 
@@ -201,8 +204,11 @@ export class AuraWebRtcClient extends EventTarget {
     this.dc = this.pc.createDataChannel(DATA_CHANNEL_LABEL, { ordered: true });
     this._bindDataChannel(this.dc);
 
-    const offer = await this.pc.createOffer();
-    await this.pc.setLocalDescription(offer);
+    const peer = this.pc;
+    const offer = await peer.createOffer();
+    if (peer !== this.pc) return;
+    await peer.setLocalDescription(offer);
+    if (peer !== this.pc) return;
 
     this._sendSignal({
       type: "sdp_offer",
@@ -346,6 +352,7 @@ export class AuraWebRtcClient extends EventTarget {
   }
 
   close() {
+    clearTimeout(this.connectTimer);
     if (this.demoTimer) {
       clearInterval(this.demoTimer);
       this.demoTimer = null;

@@ -21,12 +21,12 @@ Computer Browser  ◄══ Encrypted WebRTC DataChannel (Direct LAN / Hotspot) 
 
 - **Zero build step:** Pure HTML, CSS, and ES Modules (including a zero-dependency SVG QR encoder in `js/qr.js`).
 - **PWA-ready:** `manifest.webmanifest` + `sw.js` cache the app shell for instant loading.
-- **Interactive Preview:** Open `?demo=1` or click **Preview chat UI (Demo)** to test the full chat interface locally before deploying the Cloudflare Worker and Android WebRTC peer.
+- **Interactive Preview:** Open `?demo=1` to test the full chat interface locally before deploying the Cloudflare Worker and Android WebRTC peer.
 
 ## GitHub Pages & DNS Setup
 
 1. Push this repository to GitHub (e.g., `HawkFranklin-Research/aura.github.io` or a repo configured for GitHub Pages).
-2. Enable **GitHub Pages** → Deploy from branch `main` / `/ (root)`.
+2. Enable **GitHub Pages** → GitHub Actions.
 3. `CNAME` is already configured for `aura.hawkfranklin.eu`.
 4. Add a `CNAME` DNS record at your domain registrar / Cloudflare:
    - **Name:** `aura`
@@ -42,7 +42,7 @@ python3 -m http.server 8080
 
 ## Protocol Contract (`js/protocol.js`)
 
-- **QR URI:** `aura-link://pair?v=1&s=<sessionId>&k=<pairSecret>[&sig=<customSignalUrl>]`
+- **QR URI:** `aura-link://pair?v=1&s=<sessionId>&k=<pairSecret>`
 - **DataChannel label:** `aura-chat-v1` (ordered, DTLS-encrypted)
 - **Signaling messages:** `create_session`, `session_ready`, `phone_scanned`, `phone_approved`, `phone_rejected`, `sdp_offer`, `sdp_answer`, `ice_candidate`
 - **DataChannel messages:** `hello`, `chat`, `delta`, `done`, `cancel`, `reset`, `reset_ack`, `error`

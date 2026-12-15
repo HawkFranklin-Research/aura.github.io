@@ -9,28 +9,8 @@ import { AuraWebRtcClient } from "./webrtc.js";
 
 const $ = id => document.getElementById(id);
 
-// Persisted preferences (signaling URL + direct-only toggle)
-const STORAGE_KEY = "aura_link_settings_v1";
-function loadSettings() {
-  const params = new URLSearchParams(window.location.search);
-  let saved = {};
-  try {
-    saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-  } catch {}
-  return {
-    signalUrl: params.get("signal") || saved.signalUrl || DEFAULT_SIGNAL_URL,
-    directOnly: saved.directOnly !== undefined ? Boolean(saved.directOnly) : true
-  };
-}
-
-function saveSettings(settings) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-  } catch {}
-}
-
-let settings = loadSettings();
-const client = new AuraWebRtcClient(settings);
+// Public pairing always uses the configured service.
+const client = new AuraWebRtcClient({ signalUrl: DEFAULT_SIGNAL_URL });
 
 let activeRequestId = null;
 let activeAssistantEl = null;
@@ -224,6 +204,11 @@ $("messages").addEventListener("click", async event => {
 // --- Client event wiring ---
 client.addEventListener("pairing_ready", ({ detail }) => {
   $("offline-banner").hidden = true;
+  $("qr-stage").hidden = false;
+  $("qr-meta").hidden = false;
+  $("btn-toggle-code").hidden = false;
+  $("qr-container").hidden = showingCode;
+  $("code-fallback").hidden = !showingCode;
   $("qr-container").innerHTML = renderQrSvg(detail.pairingUri);
   currentCode = detail.pairCode;
   $("manual-code").textContent = formatPairCode(detail.pairCode);
@@ -231,17 +216,38 @@ client.addEventListener("pairing_ready", ({ detail }) => {
   startQrTimer();
 });
 
+function clearPairing() {
+  stopQrTimer();
+  currentCode = "";
+  $("info-session-id").textContent = "—";
+  $("manual-code").textContent = "";
+  $("qr-container").replaceChildren();
+  for (const id of ["qr-meta", "btn-toggle-code", "qr-container", "code-fallback"]) $(id).hidden = true;
+}
+
+function retryPairing(message) {
+  client.close();
+  clearPairing();
+  $("qr-stage").hidden = true;
+  $("offline-reason").textContent = message;
+  $("offline-banner").hidden = false;
+}
+
 client.addEventListener("status", ({ detail }) => {
+  if (detail.state === "signaling") {
+    clearPairing();
+    $("offline-banner").hidden = true;
+    $("qr-stage").hidden = false;
+  }
+  if (detail.state === "rejected") return retryPairing(detail.text);
+  if (["approving", "negotiating"].includes(detail.state)) {
+    stopQrTimer();
+    $("qr-meta").hidden = true;
+  }
   $("pair-status-text").textContent = detail.text;
-  $("pair-dot").classList.toggle("warn", detail.state === "rejected");
 });
 
-client.addEventListener("signal_error", ({ detail }) => {
-  $("pair-status-text").textContent = "Signaling offline";
-  $("pair-dot").classList.add("warn");
-  $("offline-reason").textContent = detail.message;
-  $("offline-banner").hidden = false;
-});
+client.addEventListener("signal_error", ({ detail }) => retryPairing(detail.message));
 
 client.addEventListener("ice_state", ({ detail }) => {
   $("info-ice-state").textContent = detail.state;
@@ -249,6 +255,7 @@ client.addEventListener("ice_state", ({ detail }) => {
 
 client.addEventListener("connected", ({ detail }) => {
   setNotice("");
+  clearPairing();
   showChatView(detail);
 });
 
@@ -264,8 +271,12 @@ client.addEventListener("disconnected", ({ detail }) => {
   activeAssistantEl = null;
   setComposerBusy(false);
   showPairView();
-  $("pair-status-text").textContent = detail.reason || "Disconnected";
-  $("pair-dot").classList.add("warn");
+  $("messages").replaceChildren();
+  $("empty-state").hidden = false;
+  $("prompt-input").value = "";
+  needsReset = false;
+  setComposerBusy(false);
+  retryPairing(detail.reason || "Disconnected. Retry to pair again.");
 });
 
 client.addEventListener("message", ({ detail }) => {
@@ -346,13 +357,17 @@ $("btn-copy-code").addEventListener("click", async () => {
 
 $("btn-refresh-qr").addEventListener("click", () => client.startPairing());
 $("btn-retry-signal").addEventListener("click", () => client.startPairing());
-$("btn-demo").addEventListener("click", () => client.startDemo());
+
 
 $("btn-disconnect").addEventListener("click", () => {
   client.close();
+  activeRequestId = null;
+  activeAssistantEl = null;
+  $("prompt-input").value = "";
   $("messages").replaceChildren();
   $("empty-state").hidden = false;
   needsReset = false;
+  setComposerBusy(false);
   showPairView();
   client.startPairing();
 });
@@ -426,25 +441,7 @@ $("compose-form").addEventListener("submit", event => {
   }
 });
 
-// Settings modal
-$("btn-info").addEventListener("click", () => {
-  $("input-signal-url").value = settings.signalUrl;
-  $("input-direct-only").checked = settings.directOnly;
-  $("settings-dialog").showModal();
-});
-
-$("btn-save-settings").addEventListener("click", () => {
-  const url = $("input-signal-url").value.trim() || DEFAULT_SIGNAL_URL;
-  const directOnly = $("input-direct-only").checked;
-  settings = { signalUrl: url, directOnly };
-  saveSettings(settings);
-  client.signalUrl = url;
-  client.directOnly = directOnly;
-  $("settings-dialog").close();
-  if (!$("view-pair").hidden) {
-    client.startPairing();
-  }
-});
+$("btn-info").addEventListener("click", () => $("settings-dialog").showModal());
 
 // Register PWA service worker for fast loading & offline shell caching
 if ("serviceWorker" in navigator) {
