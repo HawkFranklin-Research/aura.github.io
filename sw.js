@@ -1,4 +1,4 @@
-const CACHE_NAME = "aura-link-v3";
+const CACHE_NAME = "aura-link-v4";
 const ASSETS = [
   "/",
   "/index.html",

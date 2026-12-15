@@ -2,7 +2,7 @@
 // Shared contract between aura.hawkfranklin.eu (Web), Cloudflare Worker (Signaling), and AURA (Android).
 
 export const PROTOCOL_VERSION = 1;
-export const DEFAULT_SIGNAL_URL = "wss://signal.aura.hawkfranklin.eu";
+export const DEFAULT_SIGNAL_URL = "wss://aura-link-signaling.vatsal1804.workers.dev";
 export const DATA_CHANNEL_LABEL = "aura-chat-v1";
 export const PAIRING_TTL_SECONDS = 120;
 
