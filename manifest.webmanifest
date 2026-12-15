@@ -1,0 +1,16 @@
+{
+  "name": "AURA Link",
+  "short_name": "AURA Link",
+  "description": "Connect your computer to your Android phone's on-device AI via AURA AI Hotspot.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1016",
+  "theme_color": "#0d1016",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

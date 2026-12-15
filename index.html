@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AURA Link — Connect your phone’s AI</title>
+  <meta name="description" content="Scan a QR code with AURA on Android to chat with your phone's on-device AI directly in your browser. End-to-end encrypted, direct peer-to-peer.">
+  <meta name="theme-color" content="#0d1016">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">AURA</span>
+      <span class="brand-sub">Link</span>
+    </div>
+
+    <div class="topbar-center" id="connection-pill" hidden>
+      <span class="status-dot" id="conn-dot"></span>
+      <span id="conn-label">Connected</span>
+      <span class="pill-sep">·</span>
+      <span id="conn-model" class="pill-model"></span>
+      <span class="pill-badge" id="conn-transport" title="Encrypted WebRTC direct channel">Direct P2P</span>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-new-chat" class="btn-ghost" hidden title="Start a fresh conversation">
+        <span>＋</span> New chat
+      </button>
+      <button id="btn-info" class="btn-ghost btn-icon-only" title="Connection &amp; signaling settings" aria-label="Connection settings">
+        ⚙
+      </button>
+      <button id="btn-disconnect" class="btn-danger-ghost" hidden>Disconnect</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- PAIRING VIEW (WhatsApp Web style) -->
+    <section id="view-pair" class="pair-shell">
+      <div class="pair-card">
+        <div class="pair-instructions">
+          <p class="eyebrow">AURA AI HOTSPOT</p>
+          <h1>Use your phone’s AI on this computer.</h1>
+          <p class="lead">
+            Your phone runs the model locally. Prompts and replies travel directly over an encrypted peer-to-peer connection—never stored in the cloud.
+          </p>
+
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <div>
+                <strong>Open AURA</strong> on your Android phone
+              </div>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <div>
+                Open the model picker and tap <strong>AI Hotspot</strong>
+              </div>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <div>
+                Tap <strong>Scan QR code</strong> and approve this computer
+              </div>
+            </li>
+          </ol>
+
+          <div class="trust-row">
+            <span class="trust-chip">🔒 End-to-end encrypted</span>
+            <span class="trust-chip">⚡ Direct LAN / Hotspot</span>
+            <span class="trust-chip">📱 Zero desktop install</span>
+          </div>
+
+          <div class="pair-secondary-actions">
+            <button id="btn-toggle-code" type="button" class="btn-link">
+              Or connect with a 6-character code
+            </button>
+            <span class="sep-dot">·</span>
+            <button id="btn-demo" type="button" class="btn-link">
+              Preview chat UI (Demo)
+            </button>
+          </div>
+        </div>
+
+        <div class="pair-visual">
+          <div class="qr-stage" id="qr-stage">
+            <div class="qr-frame" id="qr-container" aria-label="Pairing QR code">
+              <div class="qr-skeleton">Generating pairing code…</div>
+            </div>
+
+            <div class="code-fallback" id="code-fallback" hidden>
+              <p class="code-caption">Enter this code in AURA on your phone</p>
+              <div class="code-display" id="manual-code">--- ---</div>
+              <button id="btn-copy-code" type="button" class="btn-ghost btn-sm">Copy code</button>
+            </div>
+
+            <div class="pair-state" id="pair-state">
+              <span class="pulse-dot" id="pair-dot"></span>
+              <span id="pair-status-text">Waiting for phone…</span>
+            </div>
+
+            <div class="qr-meta">
+              <span id="qr-timer">Refreshes in 2:00</span>
+              <button id="btn-refresh-qr" type="button" class="btn-link btn-sm">Refresh</button>
+            </div>
+          </div>
+
+          <div class="offline-banner" id="offline-banner" hidden>
+            <strong>Signaling server unreachable</strong>
+            <p id="offline-reason">
+              Check your internet connection or phone hotspot. Once paired, inference stays direct between devices.
+            </p>
+            <button id="btn-retry-signal" type="button" class="btn-ghost btn-sm">Retry connection</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="pair-footnote">
+        <span>Need an OpenAI-compatible local API for IDEs or scripts? Use <strong>AURA Developer API</strong> in the AURA app.</span>
+      </div>
+    </section>
+
+    <!-- CONNECTED CHAT VIEW -->
+    <section id="view-chat" class="chat-shell" hidden>
+      <div class="chat-scroll" id="chat-scroll">
+        <div class="empty-state" id="empty-state">
+          <div class="empty-orb" aria-hidden="true"></div>
+          <h2>What’s on your mind?</h2>
+          <p id="empty-sub">Replies are generated on your phone and streamed directly to this tab.</p>
+          <div class="prompt-chips" id="prompt-chips">
+            <button type="button" class="chip" data-prompt="Summarize the key differences between WebRTC DataChannels and WebSockets in 4 bullets.">
+              WebRTC vs WebSockets
+            </button>
+            <button type="button" class="chip" data-prompt="Write a concise, polite email following up on a project proposal sent last week.">
+              Draft a follow-up email
+            </button>
+            <button type="button" class="chip" data-prompt="Explain how on-device quantized LLMs run efficiently on a smartphone.">
+              How on-device LLMs work
+            </button>
+          </div>
+        </div>
+
+        <div id="messages" class="messages" role="log" aria-live="polite" aria-label="Conversation"></div>
+      </div>
+
+      <div class="composer-wrap">
+        <div id="chat-notice" class="chat-notice" role="status" hidden></div>
+
+        <form id="compose-form" class="composer">
+          <textarea
+            id="prompt-input"
+            rows="1"
+            placeholder="Message AURA…"
+            aria-label="Message AURA"
+            required
+          ></textarea>
+          <div class="composer-bar">
+            <span class="composer-hint" id="composer-hint">Enter to send · Shift + Enter for new line</span>
+            <div class="composer-buttons">
+              <button id="btn-stop" type="button" class="btn-stop" hidden>■ Stop</button>
+              <button id="btn-send" type="submit" class="btn-primary">Send ↑</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- SETTINGS / CONNECTION INFO MODAL -->
+  <dialog id="settings-dialog" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Connection Settings</h3>
+        <button type="submit" class="btn-ghost btn-icon-only" aria-label="Close">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <label class="field">
+          <span>Signaling server URL</span>
+          <input id="input-signal-url" type="url" placeholder="wss://signal.aura.hawkfranklin.eu">
+          <small>Used only to exchange the initial WebRTC handshake. No prompts or replies pass through it.</small>
+        </label>
+
+        <label class="field checkbox-field">
+          <input id="input-direct-only" type="checkbox" checked>
+          <span>
+            <strong>Direct peer-to-peer only (no relay)</strong>
+            <small>Recommended. Keeps inference traffic on your local Wi-Fi or mobile hotspot.</small>
+          </span>
+        </label>
+
+        <div class="info-grid">
+          <div>
+            <span class="info-label">Protocol</span>
+            <span class="info-val">AURA Link WebRTC v1</span>
+          </div>
+          <div>
+            <span class="info-label">Session</span>
+            <span class="info-val" id="info-session-id">—</span>
+          </div>
+          <div>
+            <span class="info-label">ICE State</span>
+            <span class="info-val" id="info-ice-state">idle</span>
+          </div>
+          <div>
+            <span class="info-label">Phone</span>
+            <span class="info-val" id="info-device-name">Not connected</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btn-save-settings" type="button" class="btn-primary">Save &amp; Reconnect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <footer class="site-footer" id="site-footer">
+    <span>AURA by HawkFranklin Research</span>
+    <span class="sep-dot">·</span>
+    <span>Private session — chat stays in this tab until closed</span>
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
