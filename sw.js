@@ -1,9 +1,10 @@
-const CACHE_NAME = "aura-link-v1";
+const CACHE_NAME = "aura-link-v2";
 const ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
-  "/icon.svg",
+  "/aura-logo.png",
+  "/aura-icon-192.png",
   "/manifest.webmanifest",
   "/js/qr.js",
   "/js/protocol.js",

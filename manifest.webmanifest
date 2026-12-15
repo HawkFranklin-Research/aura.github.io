@@ -8,9 +8,14 @@
   "theme_color": "#0d1016",
   "icons": [
     {
-      "src": "icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "aura-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "aura-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
     }
   ]
 }
