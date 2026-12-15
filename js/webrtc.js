@@ -127,11 +127,22 @@ export class AuraWebRtcClient extends EventTarget {
         });
         break;
 
+      case "phone_aborted":
+        this.deviceName = null;
+        this.emit("status", {
+          state: "waiting",
+          text: "Previous scan cancelled — ready to scan again"
+        });
+        break;
+
       case "phone_rejected":
         this.emit("status", {
           state: "rejected",
-          text: msg.reason || "Connection declined on phone. Refresh to try again."
+          text: msg.reason || "Connection declined on phone. Generating a fresh code…"
         });
+        setTimeout(() => {
+          if (!this.dc || this.dc.readyState !== "open") this.startPairing();
+        }, 1500);
         break;
 
       case "phone_approved":
